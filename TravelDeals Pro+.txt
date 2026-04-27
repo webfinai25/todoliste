@@ -1,0 +1,648 @@
+import {
+  Search, MapPin, Calendar, Users, Star, ArrowRight, Shield, Globe, Award, Sparkles, Plane, 
+  MessageSquare, Compass, X, Mail, Github, LogIn, ChevronRight, Clock, Map, Phone, 
+  Share2, Heart, CheckCircle2, Facebook, Twitter, Link as LinkIcon, Moon, Sun 
+} from 'lucide-react';
+import { motion, AnimatePresence } from 'motion/react';
+import React, { useState, useEffect, useRef } from 'react';
+import { HashRouter, Routes, Route, Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { GoogleGenAI } from '@google/genai';
+
+const TRIP_COM_URL = "https://sg.trip.com/?Allianceid=8077861&SID=305616039&trip_sub1=&trip_sub3=D15458417&locale=en-sg";
+
+// --- Types ---
+interface Destination {
+  id: string;
+  title: string;
+  location: string;
+  price: string;
+  rating: string;
+  image: string;
+  description: string;
+  images: string[];
+  attractions: string[];
+  tips: string[];
+  bestTime: string;
+  avgTemp: string;
+  seoBlog?: {
+    title: string;
+    sections: { heading: string; content: string }[];
+  };
+}
+
+// --- Data ---
+const DESTINATIONS: Destination[] = [
+  {
+    id: "maldives", title: "Azure Maldives", location: "Maldives, Island", price: "1,240", rating: "4.9",
+    image: "https://images.unsplash.com/photo-1514282401047-d79a71a590e8?auto=format&fit=crop&q=80&w=1200",
+    description: "Experience the ultimate luxury in overwater bungalows surrounded by crystal clear turquoise waters and vibrant coral reefs.",
+    images: ["https://images.unsplash.com/photo-1540206351-d6465b3ac5c1?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1506929159032-441659779cb2?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1590523277543-a94d2e4eb00b?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1439066615861-d1af74d74000?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Manta Ray Snorkeling", "Private Island Dinners", "Underwater Spa Treatment"],
+    tips: ["Book 6 months in advance", "Bring reef-safe sunscreen", "Try the local Mas Huni for breakfast"],
+    bestTime: "November to April", avgTemp: "28°C",
+    seoBlog: { title: "The Ultimate Maldives Luxury Escape: A 2026 Travel Guide", sections: [{ heading: "Why the Maldives is the World's Premier Tropical Paradise", content: "The Maldives remains the gold standard for luxury travel. With its iconic overwater villas, private island resorts, and impossibly clear blue lagoons, it's a destination that consistently tops bucket lists. Whether you're planning a honeymoon or a high-end family retreat, the Maldives offers an unparalleled sense of seclusion and serenity." }, { heading: "Must-See Attractions and Underwater Marvels", content: "Beyond the beaches, the Maldives is home to some of the world's most vibrant marine life. Snorkeling with manta rays in Hanifaru Bay (a UNESCO Biosphere Reserve) is a life-changing experience. For those seeking unique dining, many resorts offer underwater restaurants where you can enjoy world-class cuisine while sharks and turtles swim overhead." }, { heading: "How to Plan Your Perfect Maldives Adventure", content: "Timing is everything. Visit between November and April for the best weather—clear skies and calm seas. For the best value, consider 'shoulder season' months like May or October. Always ensure your sunscreen is reef-safe to protect the delicate coral ecosystems that make this destination so special." }] }
+  },
+  {
+    id: "santorini", title: "Santorini Sunset", location: "Greece, Cyclades", price: "890", rating: "4.8",
+    image: "https://images.unsplash.com/photo-1570077188670-e3a8d69ac5ff?auto=format&fit=crop&q=80&w=1200",
+    description: "Famous for its whitewashed buildings and blue domes, Santorini offers one of the most stunning sunsets in the world.",
+    images: ["https://images.unsplash.com/photo-1542332213-31f87348057f?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1516483638261-f4dbaf036963?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1533105079780-92b9be482077?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1469041834892-dbec21003759?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Oia Sunset Viewpoint", "Skaros Rock Hike", "Amoudi Bay Seafood"],
+    tips: ["Wear comfortable walking shoes", "Stay in Imerovigli for better views", "Book caldera-view hotels early"],
+    bestTime: "May to mid-October", avgTemp: "24°C",
+    seoBlog: { title: "Santorini Travel Guide: Sunsets, Cyclades, and Caldera Views", sections: [{ heading: "Unveiling the Magic of Santorini's Blue Domes", content: "Santorini is arguably the most recognized island in the Mediterranean. Its dramatic cliffside villages, Oia and Fira, feature whitewashed architecture that contrasts beautifully against the deep blue Aegean Sea. It is a haven for photographers, romantics, and anyone chasing the perfect sunset." }, { heading: "Exploring the volcanic history of the Greek Islands", content: "The island's unique shape and black sand beaches are a result of its volcanic history. Visit the Akrotiri archaeological site—the 'Pompeii of the Aegean'—or take a boat tour to the active volcano at Nea Kameni. For a more active adventure, the hike from Fira to Oia offers breathtaking caldera vistas every step of the way." }, { heading: "Dining and Delicacies: The Flavors of the Aegean", content: "Santorini's volcanic soil produces extraordinary wines and produce. Don't miss a tasting of Assyrtiko wine or a meal at Amoudi Bay, where fresh octopus is sun-dried and grilled right by the water. Booking your accommodation in villages like Imerovigli can offer quieter, more elevated views than the crowded center of Oia." }] }
+  },
+  {
+    id: "kyoto", title: "Kyoto Zen Garden", location: "Japan, Kyoto", price: "1,150", rating: "5.0",
+    image: "https://images.unsplash.com/photo-1493976040374-85c8e12f0c00?auto=format&fit=crop&q=80&w=1200",
+    description: "Immerse yourself in traditional Japanese culture with ancient temples, beautiful gardens, and the elusive geisha of Gion.",
+    images: ["https://images.unsplash.com/photo-1493976040374-85c8e12f0c00?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1476124369491-e7addf5db371?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1528360983277-13d401cdc186?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1464817739973-0128fe79aa1b?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Fushimi Inari-taisha", "Kinkaku-ji (Golden Pavilion)", "Arashiyama Bamboo Grove"],
+    tips: ["Rent a Kimono for a day", "Try a traditional tea ceremony", "Visit temples early in the morning"],
+    bestTime: "March to May & October to November", avgTemp: "18°C",
+    seoBlog: { title: "Discovering Kyoto: The Spiritual Heart of Japan", sections: [{ heading: "A Journey Through Time in Ancient Kyoto", content: "As Japan's former imperial capital, Kyoto is the guardian of traditional Japanese culture. With over 1,600 Buddhist temples and 400 Shinto shrines, the city offers a serene escape into history. The Gion district remains the best place to catch a glimpse of the refined world of Geiko and Maiko." }, { heading: "Zen Gardens and Bamboo Forests", content: "Kyoto is famous for its zen architecture and landscape design. The Arashiyama Bamboo Grove provides a surreal, towering canopy that whispers in the wind, while the Rock Garden at Ryoan-ji offers a space for deep meditation. Fushimi Inari, with its thousands of orange torii gates, is an essential pilgrimage for any visitor." }, { heading: "Seasonal Beauty: From Blossoms to Red Leaves", content: "Kyoto transforms with the seasons. Spring (late March to early April) brings the ethereal cherry blossoms (Sakura), while Autumn (November) paints the philosopher's path in vibrant crimsons and oranges. Visit early in the morning to experience these sacred sites without the crowds." }] }
+  },
+  {
+    id: "paris", title: "Eiffel Elegance", location: "France, Paris", price: "980", rating: "4.7",
+    image: "https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&q=80&w=1200",
+    description: "The city of light and love. Explore world-class museums, iconic architecture, and exquisite French cuisine.",
+    images: ["https://images.unsplash.com/photo-1502602898657-3e91760cbb34?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-147162332230-c0197dd311b5?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1499856871958-5b9627545d1a?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1511739001486-6bfe10ce785f?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Louvre Museum", "Notre-Dame Cathedral", "Sacré-Cœur, Montmartre"],
+    tips: ["Buy museum passes in advance", "Walk as much as possible", "Learn basic French greetings"],
+    bestTime: "April to June & October to early November", avgTemp: "16°C",
+    seoBlog: { title: "Paris Travel Insights: The Art of Living in the City of Light", sections: [{ heading: "Why Paris Remains the World's Most Romantic City", content: "Paris is more than a city; it's a lifestyle. From the grand Haussmann boulevards to the quaint cobbles of Montmartre, every corner tells a story of art, history, and romance. Watching the Eiffel Tower sparkle at night from the Trocadéro is a quintessential Paris moment that never fails to enchant." }, { heading: "Exploring the Louvre and Beyond", content: "Home to the Mona Lisa, the Louvre is just the beginning of Paris's artistic treasures. Don't overlook the Musée d'Orsay for Impressionism or the Centre Pompidou for modern art. For a break from the galleries, the Tuileries Garden offers a perfect spot for the Parisian pastime of 'flâner'—wandering aimlessly and observing life." }, { heading: "Culinary Adventures in the French Capital", content: "Parisian gastronomy is world-renowned. Beyond Michelin-starred restaurants, explore the local bakeries (boulangeries) for the perfect baguette or croissant. Learn a few basic French phrases like 'Bonjour' and 'Merci'—it goes a long way in navigating the city with charm and grace." }] }
+  },
+  {
+    id: "bali", title: "Tropical Bali", location: "Indonesia, Bali", price: "650", rating: "4.9",
+    image: "https://images.unsplash.com/photo-1552733407-5d5c46c3bb3b?auto=format&fit=crop&q=80&w=1200",
+    description: "From lush rice terraces in Ubud to vibrant beach clubs in Seminyak, Bali is a diverse paradise for every traveler.",
+    images: ["https://images.unsplash.com/photo-1537996194471-e657df975ab4?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1544644181-1484b3fdfc62?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1552733407-5d5c46c3bb3b?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Tegalalang Rice Terrace", "Uluwatu Temple Sunset", "Nusa Penida Island Trip"],
+    tips: ["Hire a local driver", "Respect temple dress codes", "Try street food 'Babi Guling'"],
+    bestTime: "April to October", avgTemp: "27°C",
+    seoBlog: { title: "The Spirit of Bali: A Guide to the Island of the Gods", sections: [{ heading: "Finding Balance in the Hills of Ubud", content: "Ubud is the cultural and spiritual heart of Bali. Surrounded by emerald-green rice terraces and misty jungles, it's the perfect place for yoga, wellness retreats, and exploring local artisan markets. A visit to the Sacred Monkey Forest Sanctuary is a must, but remember to keep your belongings secure!" }, { heading: "Coastal Magic and Island Adventures", content: "Bali's coastline offers everything from world-class surfing in Uluwatu to the luxury beach clubs of Canggu and Seminyak. For those seeking adventure, a day trip to Nusa Penida reveals some of the most dramatic cliff formations and turquoise bays in Asia, including the famous Kelingking Beach." }, { heading: "Navigating Indonesian Culture and Traditions", content: "The warmth of the Balinese people is legendary. To truly experience the island, respect local customs by wearing a sarong when visiting temples and participating in local ceremonies if invited. Hiring a local driver is not only affordable but also provides invaluable insights into the island's hidden gems." }] }
+  },
+  {
+    id: "swiss-alps", title: "Alpine Peaks", location: "Switzerland, Alps", price: "1,450", rating: "4.8",
+    image: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&q=80&w=1200",
+    description: "Discover breathtaking mountain landscapes, pristine lakes, and world-class skiing in the heart of Europe.",
+    images: ["https://images.unsplash.com/photo-1531310197839-ccf54634509e?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1502444330042-d1a1ddf9bb5c?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1505305976870-c0be14414434?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Jungfraujoch Sphinx Observatory", "Lake Lucerne Boat Tour", "Matterhorn Glacial Paradise"],
+    tips: ["Get a Swiss Travel Pass", "Pack layers even in summer", "Try real Swiss chocolate & fondue"],
+    bestTime: "June to September for hiking, December to March for skiing", avgTemp: "12°C",
+    seoBlog: { title: "Swiss Alps Adventure: Peaks, Passes, and Precision", sections: [{ heading: "The Majesty of the Eiger, Mönch, and Jungfrau", content: "The Swiss Alps offer some of the most dramatic mountain scenery on the planet. Jungfraujoch, the 'Top of Europe,' is accessible by a high-altitude train journey that terminates at Europe's highest railway station. Looking out over the Aletsch Glacier from the Sphinx Observatory is a truly humbling experience." }, { heading: "Summer Hiking and Winter Sports", content: "No matter the season, the Alps deliver. In summer, thousands of miles of pristine hiking trails wind through wildflower meadows and past turquoise lakes. In winter, resorts like Zermatt and St. Moritz offer world-class skiing under the watchful eye of the iconic Matterhorn." }, { heading: "The Art of Swiss Travel: Swiss Travel Pass Benefits", content: "Switzerland's public transport system is legendary. The Swiss Travel Pass allows for unlimited travel on world-famous panoramic trains like the Glacier Express and Bernina Express. It's the most efficient and scenic way to explore the country's diverse cantons and hidden mountain villages." }] }
+  },
+  {
+    id: "new-york", title: "Manhattan Heights", location: "USA, New York", price: "850", rating: "4.6",
+    image: "https://images.unsplash.com/photo-1485738422979-f5c462d49f74?auto=format&fit=crop&q=80&w=1200",
+    description: "The city that never sleeps. From Broadway shows to Central Park wanders, NYC is an urban explorer's dream.",
+    images: ["https://images.unsplash.com/photo-1496871328941-1819396735e0?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1522083165195-3424ed129620?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1500916434205-0c7742ddb608?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Empire State Building", "Statue of Liberty", "The High Line"],
+    tips: ["Use the subway to save time", "Visit Top of the Rock for best views", "Explore Brooklyn for food"],
+    bestTime: "April to June & September to November", avgTemp: "15°C",
+    seoBlog: { title: "NYC Travel Guide: Conquering the Concrete Jungle", sections: [{ heading: "The Vertical Skyline: Icons of Manhattan", content: "New York City's skyline is the most famous in the world. From the Art Deco majesty of the Chrysler Building to the modern heights of One World Trade Center, the city is a living museum of architecture. A stroll through Central Park offers a vital green lung in the heart of this soaring metropolis." }, { heading: "Culture on Every Corner: Broadway and Beyond", content: "There's an energy in New York that can't be found anywhere else. Experience a world-class Broadway show, browse the galleries of Chelsea, or get lost in the immense halls of the Metropolitan Museum of Art. For a different perspective, walk the High Line, an elevated linear park built on a historic freight rail line." }, { heading: "Navigating New York: Subway Tips and Hidden Neighborhoods", content: "To truly see New York, you must leave Midtown. Explore the brownstones of Brooklyn Heights, the dim sum of Queens, or the historic architecture of Harlem. The subway is your lifeline—it's cheap, efficient, and the best way to travel like a real New Yorker." }] }
+  },
+  {
+    id: "dubai", title: "Desert Luxury", location: "United Arab Emirates, Dubai", price: "1,100", rating: "4.8",
+    image: "https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&q=80&w=1200",
+    description: "A city of superlatives where the desert meets the sea. Witness the future in architecture and shop in world-class malls.",
+    images: ["https://images.unsplash.com/photo-1512632578888-159ba0b8f029?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1518684079-3c830dcef090?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1512453979798-5ea266f8880c?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1582672060674-bc7bd10f19d8?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Burj Khalifa", "Dubai Mall Aquarium", "Desert Safari Dunes"],
+    tips: ["Dress modestly in public", "Use Dubai Metro", "Book Burj Khalifa tickets online"],
+    bestTime: "November to March", avgTemp: "25°C",
+    seoBlog: { title: "Dubai Unveiled: Luxury, Innovation, and Ancient Sands", sections: [{ heading: "Burj Khalifa and the Future of Cities", content: "Dubai is a city built on ambition. Standing as the world's tallest building, the Burj Khalifa offers views that stretch across the Arabian Peninsula. Below it, the Dubai Fountain puts on a spectacular display of light and music that captures the essence of this modern oasis." }, { heading: "From Gold Souks to Mega Malls", content: "Dubai is a shopper's paradise. Whether you prefer the traditional atmosphere of the Gold and Spice Souks in Deira or the air-conditioned luxury of the Dubai Mall (the world's largest), you'll find everything from antique treasures to high-fashion couture." }, { heading: "Desert Adventures and Island Living", content: "The contrast between the futuristic skyline and the rolling dunes of the Arabian Desert is breathtaking. A desert safari offers a glimpse into traditional Bedouin culture, while the Palm Jumeirah—an artificial island in the shape of a palm tree—showcases the incredible engineering that has defined Dubai's rise." }] }
+  },
+  {
+    id: "rome", title: "Eternal City Rome", location: "Italy, Rome", price: "720", rating: "4.9",
+    image: "https://images.unsplash.com/photo-1531572753322-ad063cecc140?auto=format&fit=crop&q=80&w=1200",
+    description: "Walk through history in the city of seven hills. Rome is an open-air museum bursting with art and life.",
+    images: ["https://images.unsplash.com/photo-1552832230-c0197dd311b5?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1529260839312-42e123f03bb1?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1531571754070-559d28227092?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1525874684015-58379ba921fb?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Colosseum", "Vatican Museums", "Pantheon"],
+    tips: ["Drink from public fountains", "Order coffee at the bar", "Watch out for pickpockets in crowds"],
+    bestTime: "April to June & September to October", avgTemp: "19°C",
+    seoBlog: { title: "Exploring Rome: A Guide to the Eternal City's Wonders", sections: [{ heading: "The Echoes of Empire: The Colosseum and Forum", content: "Walking through Rome is like stepping back through millennia. The Colosseum remains a powerful symbol of the Roman Empire's might, while the sprawling ruins of the Roman Forum tell the story of the ancient world's political and social center." }, { heading: "Artistic Treasures of the Vatican and Beyond", content: "Within the heart of Rome lies Vatican City, home to St. Peter's Basilica and the Vatican Museums. Here, the Sistine Chapel's ceiling stands as one of humanity's greatest artistic achievements. Don't forget to toss a coin into the Trevi Fountain—legend says it ensures your return to the Eternal City." }, { heading: "The Roman Way of Life: Coffee, Pasta, and Piazzas", content: "To experience Rome, you must slow down. Enjoy a morning espresso standing at a local bar, wander through the Trastevere district's narrow alleys, and find a seat in a sun-drenched piazza. Roman cuisine is simple but divine—ask for a classic Cacio e Pepe or Carbonara for a true taste of the city." }] }
+  },
+  {
+    id: "cape-town", title: "Table Mountain", location: "South Africa, Cape Town", price: "890", rating: "4.7",
+    image: "https://images.unsplash.com/photo-1547471080-7cc2caa01a7e?auto=format&fit=crop&q=80&w=1200",
+    description: "Where nature meets adventure. Cape Town offers stunning coastal drives, mountain peaks, and vibrant vineyards.",
+    images: ["https://images.unsplash.com/photo-1571338664440-3335508a8039?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1580619305218-85e4e9962a11?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1576483523443-44df002d2fc5?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1517404212776-e733ef018ec2?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Table Mountain Cableway", "Robben Island", "Boulders Beach Penguins"],
+    tips: ["Don't walk alone at night", "Uber is safe and cheap", "Visit V&A Waterfront"],
+    bestTime: "October to April", avgTemp: "22°C",
+    seoBlog: { title: "Cape Town: Where the Mountains Meet the Two Oceans", sections: [{ heading: "Table Mountain: The Iconic Silhouette", content: "Towering over the city, Table Mountain is one of the world's most recognizable natural landmarks. Whether you take the revolving cableway or hike one of the many trails, the views across the Cape Peninsula and the Atlantic Ocean are absolutely breathtaking." }, { heading: "Coastal Drives and Penguin Colony Wonders", content: "Chapman's Peak Drive is arguably the most beautiful coastal road in the world. Head south to the Cape of Good Hope, stopping at Boulders Beach to see the famous colony of African penguins. For a dose of history, a boat trip to Robben Island provides a moving look into South Africa's journey to democracy." }, { heading: "Wine Lands and Waterfront Vibes", content: "Just a short drive from the city center lie the historic vineyards of Stellenbosch and Franschhoek, offering world-class wines in a stunning mountain setting. Back in town, the V&A Waterfront is a bustling hub of dining, shopping, and entertainment with a working harbor vibe." }] }
+  },
+  {
+    id: "montana", title: "Big Sky Montana", location: "USA, Montana", price: "550", rating: "4.7",
+    image: "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&q=80&w=1200",
+    description: "Experience the rugged beauty of the Rocky Mountains, pristine alpine lakes, and legendary 'Big Sky' vistas in Montana.",
+    images: ["https://images.unsplash.com/photo-1490682143124-b73273899f4b?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1470770841072-f978cf4d019e?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Glacier National Park", "Yellowstone Gateway", "Flathead Lake"],
+    tips: ["Rent a 4WD vehicle", "Pack for all weather", "Bring bear spray for hikes"],
+    bestTime: "June to September", avgTemp: "18°C",
+    seoBlog: { title: "Discovering Montana: Adventure in the Big Sky Country", sections: [{ heading: "Glacier National Park: The Crown of the Continent", content: "Montana's pride and joy is Glacier National Park. With its dramatic peaks, carved by ancient glaciers, and over 700 miles of trails, it's a hiker's paradise. The 'Going-to-the-Sun Road' is an engineering marvel and a scenic drive that should be on every traveler's bucket list." }, { heading: "The Gateway to Yellowstone and Wild River Valleys", content: "Southwestern Montana serves as an essential gateway to Yellowstone, the world's first national park. The Madison and Gallatin Rivers offer legendary fly-fishing opportunities, while the vast valleys provide a sense of space and freedom that is increasingly rare in the modern world." }, { heading: "Small Town Charm and Wide Open Spaces", content: "MT is a state that rewards exploration. Visit the vibrant mountain towns of Bozeman and Missoula for local craft beer and art, or find solitude on the shores of Flathead Lake. Remember to prepare for the wild—bring bear spray on your hikes and always respect the power of nature." }] }
+  },
+  {
+    id: "tokyo", title: "Tokyo Neon", location: "Japan, Tokyo", price: "1,100", rating: "4.9",
+    image: "https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&q=80&w=1200",
+    description: "The perfect blend of futuristic technology and ancient tradition. Explore neon-lit streets, world-class dining, and serene temples.",
+    images: ["https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1536098565842-0310f0643733?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1503899036084-c55cdd92da26?auto=format&fit=crop&q=80&w=1000","https://images.unsplash.com/photo-1542051841857-5f90071e7989?auto=format&fit=crop&q=80&w=1000"],
+    attractions: ["Shibuya Crossing", "Tokyo Skytree", "Senso-ji Temple"],
+    tips: ["Get a Suica or Pasmo card", "Eat at a Ramen street stall", "Visit Akihabara for electronics"],
+    bestTime: "March to May & September to November", avgTemp: "20°C",
+    seoBlog: { title: "Tokyo Travel Guide: Navigating the World's Most Vibrant Metropolis", sections: [{ heading: "The Electric Heart of Shinjuku and Shibuya", content: "Tokyo is a sensory explosion. Shinjuku's neon canyons and the iconic Shibuya Crossing represent the city's relentless forward motion. Yet, just steps away, you can find quiet shrines like Meiji Jingu, where the towering forest makes you forget you're in the heart of the world's largest urban area." }, { heading: "A Culinary Capital: From Sushi to Soul Food", content: "With more Michelin stars than any other city, Tokyo is a gourmet's dream. But the real magic often happens at a tiny ramen stall or a standing sushi bar. Explore the Tsukiji Outer Market for the freshest seafood or head to Akihabara for a quirky themed cafe experience." }, { heading: "Old World Charm in Asakusa", content: "For a glimpse of 'Old Tokyo,' head to the Asakusa neighborhood. The Senso-ji Temple complex, with its massive Kaminarimon Gate, has been a center of pilgrimage for centuries. Wandering through the Nakamise shopping street is the perfect way to pick up traditional Japanese crafts and snacks." }] }
+  }
+];
+
+const ALL_DESTINATIONS = DESTINATIONS;
+
+// --- Custom Hook: Dynamic SEO ---
+const useSEO = (title: string, description: string, image?: string) => {
+  useEffect(() => {
+    document.title = `${title} | TravelDeals Pro`;
+    const setMeta = (name: string, content: string) => {
+      const el = document.querySelector(`meta[name="${name}"]`) || document.querySelector(`meta[property="${name}"]`);
+      if (el) el.setAttribute("content", content);
+    };
+    setMeta("description", description);
+    setMeta("og:title", title);
+    setMeta("og:description", description);
+    if (image) setMeta("og:image", image);
+  }, [title, description, image]);
+};
+
+// --- Components ---
+
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [pathname]);
+  return null;
+};
+
+const Logo = ({ className = "h-14 w-auto" }: { className?: string }) => (
+  <a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-4 ${className} select-none group no-underline`}>
+    <div className="relative w-18 h-18 shrink-0">
+      <svg viewBox="0 0 100 100" className="w-full h-full drop-shadow-md">
+        <defs>
+          <linearGradient id="ref-sunset-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#FB923C" /><stop offset="100%" stopColor="#EA580C" />
+          </linearGradient>
+          <clipPath id="ref-circle-clip"><circle cx="50" cy="50" r="48" /></clipPath>
+        </defs>
+        <circle cx="50" cy="50" r="48" fill="url(#ref-sunset-grad)" />
+        <circle cx="38" cy="54" r="12" fill="#FDE047" />
+        <path d="M65 62 L 65 56 L 68 56 L 68 61 L 72 61 L 72 44 L 74 44 L 74 61 L 78 61 L 78 52 L 82 52 L 82 62 Z" fill="#1e1b4b" />
+        <g transform="translate(24, 52)">
+          <path d="M0 12 Q -2 5 -3 -12" stroke="#1e1b4b" strokeWidth="2.5" fill="none" strokeLinecap="round" />
+          <path d="M-3 -12 Q -12 -16 -24 -10 M-3 -12 Q -10 -22 6 -16 M-3 -12 Q 20 -15 12 10" stroke="#1e1b4b" strokeWidth="2" fill="none" strokeLinecap="round" />
+        </g>
+        <g clipPath="url(#ref-circle-clip)">
+          <path d="M-10 65 Q 20 54 50 65 Q 80 76 110 65 L 110 110 L -10 110 Z" fill="#0ea5e9" />
+          <path d="M-10 75 Q 25 64 55 75 Q 85 86 115 75 L 115 110 L -10 110 Z" fill="#1e3a8a" />
+        </g>
+        <g transform="translate(68, 32) rotate(-15)">
+          <path d="M-55 4 Q -25 4 0 2" stroke="white" strokeWidth="1.2" strokeDasharray="5 3" opacity="0.7" />
+          <path d="M0 0 L 16 2 L 18 12 L 20 2 L 32 2 L 29 -6 L 18 -6 L 12 -18 Z" fill="#1e1b4b" stroke="white" strokeWidth="0.8" />
+        </g>
+      </svg>
+    </div>
+    <div className="flex flex-col justify-center">
+      <div className="flex items-baseline leading-none font-sans italic tracking-tighter text-3xl">
+        <span className="text-[#1e1b4b] dark:text-white font-black uppercase">Travel</span>
+        <span className="text-[#ea580c] font-black uppercase ml-0.5">Deals</span>
+      </div>
+      <div className="mt-1.5 flex items-center">
+        <div className="bg-[#1e3a8a] text-white rounded-full px-5 py-1 shadow-md flex items-center justify-center transform transition-all group-hover:scale-105">
+          <span className="text-[10px] font-black tracking-[0.4em] uppercase leading-none pl-0.5">PRO</span>
+        </div>
+      </div>
+    </div>
+  </a>
+);
+
+const Navbar = ({ isDark, setIsDark }: { isDark: boolean; setIsDark: (val: boolean) => void }) => {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const handleNav = (id: string) => {
+    if (pathname !== "/") { navigate("/"); setTimeout(() => { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 100); } 
+    else { document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  };
+  return (
+    <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 dark:bg-gray-900/80 backdrop-blur-md border-b border-gray-100 dark:border-gray-800">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between">
+        <Logo />
+        <div className="hidden md:flex items-center gap-8 text-sm font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">
+          <button onClick={() => handleNav('destinations')} className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Destinations</button>
+          <button onClick={() => handleNav('hotels')} className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Hotels</button>
+          <button onClick={() => handleNav('flights')} className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">Flights</button>
+          <button onClick={() => handleNav('ai-planner')} className="hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors">AI Planner</button>
+        </div>
+        <div className="flex items-center gap-4">
+          <button onClick={() => setIsDark(!isDark)} className="p-3 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-600 dark:text-gray-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all shadow-sm">
+            {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
+          </button>
+          <a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="bg-indigo-600 text-white px-8 py-3 rounded-full text-xs font-bold hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 dark:shadow-none uppercase tracking-widest hidden sm:block">Exclusive Deals</a>
+        </div>
+      </div>
+    </nav>
+  );
+};
+
+const AIPriorityBox = () => {
+  const [query, setQuery] = useState("");
+  const [response, setResponse] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [isOpen, setIsOpen] = useState(false);
+  const handleAskAI = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!query.trim()) return;
+    setLoading(true);
+    setResponse("");
+    setIsOpen(true);
+    try {
+      const apiKey = import.meta.env.VITE_GEMINI_API_KEY || process.env.GEMINI_API_KEY;
+      if (!apiKey) throw new Error("API key missing");
+      const ai = new GoogleGenAI({ apiKey });
+      const result = await ai.models.generateContent({
+        model: "gemini-2.0-flash",
+        contents: `You are a travel concierge for TravelDeals Pro. Respond to: "${query}". Provide 3 concise bullet points. End with: "Ready to book? Check Trip.com for exclusive rates."`,
+      });
+      setResponse(result.text || "Visit Trip.com for incredible deals!");
+    } catch {
+      setResponse(`🌍 Great choice! Based on "${query}", here are 3 quick tips:\n• Book flights 4-6 weeks out for best prices\n• Check local visa requirements before departure\n• Use a multi-currency card to avoid fees\n\n✨ Ready to book? Visit Trip.com for exclusive member rates.`);
+    } finally { setLoading(false); }
+  };
+  return (
+    <div id="ai-planner" className="relative z-10 -mt-20 sm:-mt-28 max-w-5xl mx-auto px-4 scroll-mt-24">
+      <div className="bg-white/70 dark:bg-gray-900/70 backdrop-blur-3xl rounded-[3rem] shadow-[0_32px_64px_-16px_rgba(0,0,0,0.1)] p-8 md:p-12 border border-white/50 dark:border-gray-800/50">
+        <div className="mb-6">
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2"><Sparkles className="text-indigo-600 dark:text-indigo-400 w-6 h-6" />TravelDeals AI Planner</h2>
+          <p className="text-gray-500 dark:text-gray-400 text-sm">Tell us your dream, we'll build the route.</p>
+        </div>
+        <form onSubmit={handleAskAI} className="grid grid-cols-1 md:grid-cols-4 gap-6">
+          <div className="md:col-span-3 relative group">
+            <div className="absolute inset-y-0 left-6 flex items-center pointer-events-none transition-transform group-focus-within:scale-110"><Compass className="w-5 h-5 text-indigo-500" /></div>
+            <input type="text" placeholder="Where should your next story begin?" className="w-full pl-16 pr-6 py-6 bg-gray-50/50 dark:bg-gray-800/50 backdrop-blur-sm border border-gray-100 dark:border-gray-700 rounded-3xl focus:ring-0 focus:border-indigo-500 text-gray-900 dark:text-white text-lg transition-all placeholder:text-gray-400 placeholder:italic font-sans" value={query} onChange={(e) => setQuery(e.target.value)} />
+          </div>
+          <button type="submit" disabled={loading} className="md:col-span-1 bg-indigo-600 dark:bg-indigo-500 text-white rounded-2xl py-4 font-bold flex items-center justify-center gap-2 hover:bg-indigo-700 dark:hover:bg-indigo-600 transition-all disabled:opacity-50 uppercase tracking-widest text-[11px] shadow-lg shadow-indigo-100 dark:shadow-none">
+            {loading ? <Clock className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} Build My Trip
+          </button>
+        </form>
+        <AnimatePresence>
+          {isOpen && (
+            <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
+              <div className="mt-8 pt-8 border-t border-gray-100 dark:border-gray-800 relative">
+                <button onClick={() => setIsOpen(false)} className="absolute top-8 right-0 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><X className="w-5 h-5" /></button>
+                <div className="flex gap-4">
+                  <div className="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center flex-shrink-0 text-indigo-600 dark:text-indigo-400"><Sparkles className="w-5 h-5" /></div>
+                  <div className="flex-1">
+                    <h3 className="font-bold text-gray-900 dark:text-white mb-2 italic">Your AI Concierge Response</h3>
+                    <div className="text-gray-600 dark:text-gray-300 leading-relaxed">
+                      {loading ? <div className="space-y-2"><div className="h-4 bg-gray-100 dark:bg-gray-800 rounded animate-pulse w-3/4" /><div className="h-4 bg-gray-100 dark:bg-gray-800 rounded animate-pulse w-1/2" /></div> : <>
+                        <div className="whitespace-pre-wrap">{response}</div>
+                        <div className="pt-4 flex flex-wrap gap-4">
+                          <a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="bg-indigo-600 text-white px-6 py-2 rounded-xl text-sm font-bold flex items-center gap-2 shadow-lg shadow-indigo-100 dark:shadow-none">Book Hotels <ArrowRight className="w-4 h-4" /></a>
+                          <a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="bg-white dark:bg-transparent border-2 border-indigo-600 text-indigo-600 dark:text-indigo-400 px-6 py-2 rounded-xl text-sm font-bold">Search Flights</a>
+                        </div>
+                      </>}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
+    </div>
+  );
+};
+
+const DestinationCard = ({ dest, delay }: { dest: Destination; delay: number }) => (
+  <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay }} viewport={{ once: true }} className="group relative bg-white dark:bg-gray-900 rounded-[2rem] overflow-hidden border border-gray-100 dark:border-gray-800 hover:shadow-2xl transition-all duration-500 hover:-translate-y-2">
+    <Link to={`/destination/${dest.id}`} className="block aspect-[4/5] overflow-hidden relative">
+      <img src={dest.image} alt={dest.title} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110" referrerPolicy="no-referrer" loading="lazy" />
+      <div className="absolute inset-0 bg-black/20 group-hover:bg-black/0 transition-colors duration-500" />
+      <div className="absolute top-6 left-6 bg-white/95 dark:bg-gray-900/95 backdrop-blur-md px-4 py-1.5 rounded-full flex items-center gap-1.5 shadow-xl border border-white/20">
+        <Star className="w-3 h-3 text-amber-500 fill-amber-500" />
+        <span className="text-[10px] font-black text-gray-900 dark:text-white uppercase tracking-widest leading-none">{dest.rating}</span>
+      </div>
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent opacity-60 group-hover:opacity-100 transition-opacity duration-500" />
+    </Link>
+    <div className="p-8">
+      <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 text-[11px] font-black uppercase tracking-[0.2em] mb-2"><MapPin className="w-3 h-3" /><span>{dest.location}</span></div>
+      <Link to={`/destination/${dest.id}`}><h4 className="text-xl font-bold text-gray-900 dark:text-white mb-6 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors uppercase tracking-tight font-display">{dest.title}</h4></Link>
+      <div className="flex items-center justify-between border-t border-gray-100 dark:border-gray-800 pt-6">
+        <div><span className="text-[10px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-[0.3em] mb-1 block">From</span>
+          <div className="flex items-baseline gap-0.5"><span className="text-sm font-bold text-gray-950 dark:text-white">$</span><span className="text-3xl font-black text-gray-950 dark:text-white tracking-tighter leading-none">{dest.price}</span><span className="text-[11px] font-black text-gray-400 uppercase tracking-widest ml-1.5">/ trip</span></div>
+        </div>
+        <a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="flex items-center justify-center w-12 h-12 rounded-full bg-gray-50 dark:bg-gray-800 group-hover:bg-indigo-600 transition-all shadow-sm group-hover:shadow-xl"><ArrowRight className="w-5 h-5 text-gray-400 group-hover:text-white transition-colors" /></a>
+      </div>
+    </div>
+  </motion.div>
+);
+
+const DestinationDetails = () => {
+  const { id } = useParams();
+  const dest = ALL_DESTINATIONS.find(d => d.id === id);
+  useSEO(dest?.title || "TravelDeals Pro", dest?.description || "", dest?.image);
+  
+  if (!dest) return <div className="pt-32 text-center font-bold">Destination not found</div>;
+  
+  const handleShare = (platform: 'twitter' | 'facebook' | 'email' | 'copy') => {
+    const url = window.location.href;
+    const text = `Check out this amazing trip to ${dest.title} on TravelDeals Pro!`;
+    switch (platform) {
+      case 'twitter': window.open(`https://twitter.com/intent/tweet?text=${encodeURIComponent(text)}&url=${encodeURIComponent(url)}`, '_blank'); break;
+      case 'facebook': window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(url)}`, '_blank'); break;
+      case 'email': window.location.href = `mailto:?subject=${encodeURIComponent(dest.title)} - TravelDeals Pro&body=${encodeURIComponent(text + '\n\n' + url)}`; break;
+      case 'copy': navigator.clipboard.writeText(url); alert("Link copied to clipboard!"); break;
+    }
+  };
+
+  return (
+    <div className="pt-20">
+      <div className="relative h-[80vh] overflow-hidden">
+        <img src={dest.image} className="w-full h-full object-cover" alt={dest.title} referrerPolicy="no-referrer" />
+        <div className="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/20 to-transparent flex flex-col justify-end p-8 md:p-20">
+          <div className="max-w-7xl mx-auto w-full">
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-center gap-3 text-indigo-400 font-bold uppercase tracking-[0.3em] mb-6 font-display"><MapPin className="w-5 h-5" /> {dest.location}</motion.div>
+            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-6xl md:text-9xl font-extrabold text-white mb-8 uppercase tracking-tighter leading-[0.8] font-display">{dest.title}</motion.h1>
+            <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="flex flex-wrap gap-6 md:gap-10 text-white/90 font-bold uppercase tracking-[0.2em] text-[10px] font-sans">
+              <div className="flex items-center gap-3 border-r border-white/20 pr-6 md:pr-10"><Star className="w-4 h-4 text-amber-400 fill-amber-400" /> {dest.rating} Rating</div>
+              <div className="flex items-center gap-3 border-r border-white/20 pr-6 md:pr-10"><Clock className="w-4 h-4" /> Best Season: {dest.bestTime}</div>
+              <div className="flex items-center gap-3"><Globe className="w-4 h-4" /> Temp: {dest.avgTemp}</div>
+            </motion.div>
+          </div>
+        </div>
+      </div>
+      <div className="max-w-7xl mx-auto px-4 py-20 grid grid-cols-1 lg:grid-cols-3 gap-20">
+        <div className="lg:col-span-2 space-y-12">
+          <section><h2 className="text-2xl font-black mb-6 flex items-center gap-3">About <Compass className="text-indigo-600" /></h2><p className="text-gray-600 dark:text-gray-300 text-lg leading-relaxed">{dest.description}</p></section>
+          <section className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm"><h3 className="text-xl font-black mb-6 flex items-center gap-2 text-gray-900 dark:text-white"><MapPin className="text-indigo-600 dark:text-indigo-400" /> Must Visit</h3><ul className="space-y-4">{dest.attractions.map((a, i) => <li key={i} className="flex items-center gap-3 text-gray-600 dark:text-gray-400 font-medium"><CheckCircle2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" /> {a}</li>)}</ul></div>
+            <div className="bg-indigo-600 dark:bg-indigo-700 p-8 rounded-3xl text-white shadow-xl shadow-indigo-100 dark:shadow-none"><h3 className="text-xl font-black mb-6 flex items-center gap-2"><Award /> Expert Tips</h3><ul className="space-y-4">{dest.tips.map((t, i) => <li key={i} className="flex items-start gap-3 text-indigo-100 font-medium"><Sparkles className="w-5 h-5 flex-shrink-0" /> {t}</li>)}</ul></div>
+          </section>
+          <section><h2 className="text-2xl font-black mb-8 flex items-center gap-3">Snapshot Gallery <Globe className="text-indigo-600" /></h2><div className="grid grid-cols-2 gap-4">{dest.images.map((img, i) => (<div key={i} className="rounded-3xl overflow-hidden aspect-[3/2] shadow-lg"><img src={img} className="w-full h-full object-cover hover:scale-105 transition-transform duration-500" alt={`${dest.title} view ${i + 1}`} referrerPolicy="no-referrer" loading="lazy" /></div>))}</div></section>
+          {dest.seoBlog && (
+            <motion.section initial={{ opacity: 0, y: 30 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="pt-16 border-t border-gray-100 dark:border-gray-800">
+              <div className="bg-gray-50 dark:bg-gray-900/50 rounded-[3rem] p-10 md:p-16 border border-gray-100 dark:border-gray-800">
+                <div className="flex items-center gap-3 text-indigo-600 dark:text-indigo-400 font-black uppercase tracking-[0.3em] mb-6 text-xs"><Sparkles className="w-4 h-4" /> Destination Insider Guide</div>
+                <h2 className="text-3xl md:text-5xl font-extrabold text-gray-950 dark:text-white mb-10 tracking-tighter leading-tight font-display">{dest.seoBlog.title}</h2>
+                <div className="space-y-12">{dest.seoBlog.sections.map((section, idx) => (<div key={idx} className="space-y-4"><h3 className="text-xl font-bold uppercase tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-3"><span className="text-indigo-600 dark:text-indigo-400 text-2xl font-serif italic">#</span> {section.heading}</h3><p className="text-gray-600 dark:text-gray-400 text-lg leading-relaxed">{section.content}</p></div>))}</div>
+                <div className="mt-16 pt-10 border-t border-gray-200 dark:border-gray-800 flex flex-col md:flex-row items-center justify-between gap-8"><div className="text-sm font-black uppercase tracking-widest text-gray-400">Discover More with TravelDeals Pro</div><a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="bg-indigo-600 text-white px-10 py-4 rounded-2xl font-black uppercase tracking-widest text-xs hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 dark:shadow-none">View Packages on Trip.com</a></div>
+              </div>
+            </motion.section>
+          )}
+        </div>
+        <div>
+          <div className="bg-white dark:bg-gray-900 p-10 rounded-[3rem] border border-gray-100 dark:border-gray-800 shadow-2xl sticky top-24">
+            <h3 className="text-sm font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-4">Starting From</h3>
+            <div className="text-5xl font-black text-gray-900 dark:text-white mb-2">${dest.price}<span className="text-lg font-normal text-gray-400">/pp</span></div>
+            <p className="text-gray-500 dark:text-gray-400 text-sm mb-10">Limited time exclusive offer through TravelDeals Pro partner link.</p>
+            <div className="space-y-4 mb-10">
+              <div className="flex items-center gap-4 text-gray-900 dark:text-gray-100 font-bold bg-gray-50 dark:bg-gray-800 p-4 rounded-2xl"><Shield className="text-indigo-600 dark:text-indigo-400" /> 24/7 Concierge Support</div>
+              <div className="flex items-center gap-4 text-gray-900 dark:text-gray-100 font-bold bg-gray-50 dark:bg-gray-800 p-4 rounded-2xl"><Map className="text-indigo-600 dark:text-indigo-400" /> Custom Travel Itinerary</div>
+            </div>
+            <a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="w-full py-5 bg-indigo-600 text-white rounded-2xl font-black text-xl flex items-center justify-center gap-3 hover:bg-indigo-700 transition-all shadow-xl shadow-indigo-100 dark:shadow-none uppercase tracking-tighter">Check Availability <ArrowRight /></a>
+            <div className="mt-8">
+              <h4 className="text-center text-xs font-black uppercase tracking-[0.2em] text-gray-400 dark:text-gray-500 mb-6">Share this Experience</h4>
+              <div className="flex justify-center gap-4">
+                <button onClick={() => handleShare('twitter')} className="p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-all group shadow-sm"><Twitter className="w-5 h-5" /></button>
+                <button onClick={() => handleShare('facebook')} className="p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-all group shadow-sm"><Facebook className="w-5 h-5" /></button>
+                <button onClick={() => handleShare('email')} className="p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-all group shadow-sm"><Mail className="w-5 h-5" /></button>
+                <button onClick={() => handleShare('copy')} className="p-4 bg-gray-50 dark:bg-gray-800 rounded-2xl text-gray-600 dark:text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 transition-all group shadow-sm"><LinkIcon className="w-5 h-5" /></button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const Home = () => {
+  const [search, setSearch] = useState("");
+  const filteredDestinations = ALL_DESTINATIONS.filter(d => 
+    d.title.toLowerCase().includes(search.toLowerCase()) || 
+    d.location.toLowerCase().includes(search.toLowerCase()) ||
+    d.price.includes(search)
+  );
+
+  return (
+    <>
+      <section className="relative pt-32 pb-20 overflow-hidden">
+        <div className="absolute left-[-5%] top-[10%] w-[110%] h-[80%] bg-gradient-to-br from-indigo-50/20 via-white/5 to-transparent dark:from-indigo-900/5 dark:via-gray-900/5 dark:to-transparent rounded-[100px] rotate-[-2deg] -z-10 blur-3xl border border-indigo-100/10 dark:border-indigo-900/5" />
+        <div className="max-w-7xl mx-auto px-4 relative z-10 text-center lg:text-left">
+          <div className="max-w-3xl relative">
+            <div className="absolute -left-20 top-40 w-40 h-40 bg-indigo-400/5 rounded-full blur-3xl animate-pulse -z-10" />
+            <div className="absolute left-0 top-[20%] w-full h-[60%] bg-indigo-600/[0.02] dark:bg-indigo-400/[0.02] rounded-[50px] -z-10 transform -skew-x-12 border-l border-indigo-600/10 dark:border-indigo-400/10" />
+            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} className="inline-flex items-center gap-2 bg-indigo-50/50 dark:bg-indigo-900/20 border border-indigo-100/50 dark:border-indigo-800/50 px-4 py-1.5 rounded-full text-indigo-600/80 dark:text-indigo-400/80 text-sm font-bold mb-8"><Sparkles className="w-4 h-4" /><span>Smart Travel with TravelDeals Pro</span></motion.div>
+            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-5xl sm:text-7xl md:text-8xl lg:text-9xl font-extrabold tracking-tighter leading-[0.95] text-transparent bg-clip-text bg-gradient-to-br from-gray-950 via-gray-800 to-gray-600 dark:from-white dark:via-indigo-200 dark:to-gray-400 mb-8 uppercase font-display">Your Next <span className="text-indigo-600 dark:text-indigo-400 font-serif italic lowercase tracking-normal">great</span> Adventure.</motion.h1>
+            <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-xl text-gray-500/80 dark:text-gray-400/80 mb-10 max-w-xl leading-relaxed mx-auto lg:mx-0 font-medium font-sans">Experience elite travel with TravelDeals Pro. Access exclusive flight offers, luxury hotel bookings, and smart AI itineraries, powered by Trip.com for your next premium adventure.</motion.p>
+          </div>
+        </div>
+        <div className="absolute right-0 top-0 w-2/5 h-full hidden lg:block overflow-hidden rounded-l-[150px] opacity-20 select-none pointer-events-none transition-opacity duration-1000 group-hover:opacity-30">
+          <div className="absolute inset-0 bg-gradient-to-r from-white dark:from-gray-950 via-transparent to-transparent z-10" />
+          <img src="https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&q=80&w=2000" alt="Scenic" className="w-full h-full object-cover grayscale brightness-50" referrerPolicy="no-referrer" />
+        </div>
+      </section>
+      <AIPriorityBox />
+      <section id="destinations" className="py-24 max-w-7xl mx-auto px-4 scroll-mt-24">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
+          <div><h2 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-4">Elite Selection ({filteredDestinations.length})</h2><h3 className="text-3xl sm:text-5xl font-extrabold text-gray-900 dark:text-white uppercase tracking-tighter font-display">Popular Destinations</h3></div>
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-end gap-4 w-full md:w-auto">
+            <div className="relative w-full sm:w-80">
+              <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search location or price..." className="w-full pl-12 pr-4 py-3 bg-gray-50 dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 focus:ring-2 focus:ring-indigo-500/50 outline-none text-sm transition-all" />
+            </div>
+            <a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="text-indigo-600 dark:text-indigo-400 font-black uppercase tracking-widest text-sm flex items-center justify-center gap-2 group border-2 border-indigo-600 dark:border-indigo-500 px-6 py-3 rounded-full hover:bg-indigo-600 dark:hover:bg-indigo-500 hover:text-white transition-all whitespace-nowrap">Explore all deals <ArrowRight className="group-hover:translate-x-1 transition-transform" /></a>
+          </div>
+        </div>
+        {filteredDestinations.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            {filteredDestinations.map((dest, i) => <DestinationCard key={dest.id} dest={dest} delay={i * 0.05} />)}
+          </div>
+        ) : (
+          <div className="text-center py-20 text-gray-500 dark:text-gray-400"><Compass className="w-12 h-12 mx-auto mb-4 opacity-50" /><p className="font-bold text-lg">No destinations match "{search}"</p><button onClick={() => setSearch("")} className="mt-4 text-indigo-600 font-bold underline">Clear search</button></div>
+        )}
+      </section>
+      <section id="hotels" className="py-24 bg-gray-50 dark:bg-gray-950/50 scroll-mt-24">
+        <div className="max-w-7xl mx-auto px-4">
+          <div className="text-center mb-16 px-4"><h2 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest mb-4">Exclusive Stays</h2><h3 className="text-4xl sm:text-5xl md:text-7xl font-extrabold text-gray-900 dark:text-white mb-6 uppercase tracking-tighter font-display">Luxury Curated Hotels</h3><p className="text-gray-500 dark:text-gray-400 max-w-2xl mx-auto font-medium font-sans">Hand-picked boutique gems and world-class resorts with secret rates.</p></div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 px-4">
+            {[{ name: "Luxury Resorts", icon: Award, desc: "Five-star excellence with exclusive lounge access.", img: "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&q=80&w=1200" }, { name: "Boutique Stays", icon: Star, desc: "Unique character and localized experiences.", img: "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&q=80&w=1200" }, { name: "Business Prime", icon: Shield, desc: "High-speed amenities in central hubs.", img: "https://images.unsplash.com/photo-1444201983204-c43cbd584d93?auto=format&fit=crop&q=80&w=1200" }, { name: "Eco-Lodges", icon: Globe, desc: "Sustainable luxury in nature.", img: "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&q=80&w=1200" }].map((item, i) => (
+              <motion.a key={i} href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }} className="relative overflow-hidden group aspect-[3/4] rounded-[3rem] shadow-lg hover:shadow-2xl transition-all">
+                <img src={item.img} className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" referrerPolicy="no-referrer" loading="lazy" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/20 to-transparent p-10 flex flex-col justify-end h-full">
+                  <div className="w-12 h-12 bg-white/10 backdrop-blur-md rounded-2xl flex items-center justify-center text-white mb-6 border border-white/20 group-hover:bg-indigo-600 group-hover:border-none transition-all"><item.icon className="w-6 h-6" /></div>
+                  <h4 className="text-2xl font-bold text-white mb-2 uppercase tracking-tighter font-display">{item.name}</h4>
+                  <p className="text-white/70 text-sm mb-8 leading-relaxed font-sans">{item.desc}</p>
+                  <div className="text-white font-bold text-xs uppercase tracking-widest flex items-center gap-1 group-hover:gap-3 transition-all">Book Now <ArrowRight className="w-4 h-4" /></div>
+                </div>
+              </motion.a>
+            ))}
+          </div>
+        </div>
+      </section>
+      <section id="flights" className="py-24 max-w-7xl mx-auto px-4 scroll-mt-24">
+        <div className="bg-indigo-900 dark:bg-indigo-950 rounded-[5rem] p-12 md:p-24 text-white relative overflow-hidden shadow-2xl">
+           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-2 gap-20 items-center">
+             <div><h2 className="text-indigo-400 dark:text-indigo-300 font-bold uppercase tracking-widest mb-6 font-sans">World Wide Access</h2><h3 className="text-4xl sm:text-6xl font-extrabold mb-10 leading-[0.9] tracking-tighter uppercase font-display">First Class <br/> Experience <br/> <span className="text-indigo-400 dark:text-indigo-300 italic font-serif lowercase tracking-normal">Coach Price</span>.</h3><p className="text-indigo-200 dark:text-indigo-100 text-lg mb-12 font-sans">Powered by our global network to bring you the best flight routes and connections.</p><div className="flex flex-col sm:flex-row gap-6"><a href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="bg-white dark:bg-indigo-500 text-indigo-900 dark:text-white px-12 py-6 rounded-[2rem] font-black text-xl hover:scale-105 transition-all flex items-center justify-center gap-3 shadow-xl uppercase tracking-tighter">Search Flights <ArrowRight /></a></div></div>
+             <div className="grid grid-cols-2 gap-4">
+               {[{ region: 'Asia', price: '450', img: 'https://images.unsplash.com/photo-1540959733332-eab4deabeeaf?auto=format&fit=crop&q=80&w=1000' }, { region: 'Europe', price: '320', img: 'https://images.unsplash.com/photo-1467269204594-9661b134dd2b?auto=format&fit=crop&q=80&w=1000' }, { region: 'Americas', price: '580', img: 'https://images.unsplash.com/photo-1480714378408-67cf0d13bc1b?auto=format&fit=crop&q=80&w=1000' }, { region: 'Oceania', price: '740', img: 'https://images.unsplash.com/photo-1506973035872-a4ec16b8e8d9?auto=format&fit=crop&q=80&w=1000' }].map((f, i) => (
+                 <a key={i} href={TRIP_COM_URL} target="_blank" rel="noopener noreferrer" className="relative rounded-[2.5rem] overflow-hidden aspect-square group shadow-2xl">
+                   <img src={f.img} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700" alt={f.region} referrerPolicy="no-referrer" loading="lazy" />
+                   <div className="absolute inset-0 bg-gradient-to-t from-black/90 to-transparent p-6 flex flex-col justify-end"><div className="text-xs font-bold text-indigo-400 dark:text-indigo-300 uppercase tracking-widest">{f.region}</div><div className="font-black text-2xl text-white tracking-widest">${f.price}</div></div>
+                 </a>
+               ))}
+             </div>
+           </div>
+        </div>
+      </section>
+    </>
+  );
+};
+
+const AboutPage = () => (
+  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-4xl mx-auto px-4 py-24 sm:py-32">
+    <section className="about-us"><div className="container">
+      <motion.h2 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-4xl sm:text-6xl font-extrabold uppercase tracking-tighter mb-12 text-gray-950 dark:text-white font-display">About Us</motion.h2>
+      <div className="space-y-8 text-lg sm:text-xl text-gray-600 dark:text-gray-300 leading-relaxed font-sans font-normal">
+        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>Welcome to <strong className="text-indigo-600 dark:text-indigo-400 font-black italic uppercase">TravelDeals Pro</strong> — your trusted partner for unforgettable travel experiences.</motion.p>
+        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>At TravelDeals Pro, we believe that travel should be exciting, affordable, and stress-free. Our mission is to help travelers discover the best destinations, exclusive vacation packages, flight deals, hotel bookings, and luxury travel experiences all in one place.</motion.p>
+        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>Whether you are planning a relaxing beach holiday, a business trip, a family vacation, or an international adventure, we provide carefully selected travel deals designed to match your budget and lifestyle.</motion.p>
+        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }}>Our team is passionate about creating smooth and memorable journeys for every customer. We focus on quality service, trusted travel partners, competitive prices, and customer satisfaction to ensure every trip becomes a special experience.</motion.p>
+        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.5 }} className="highlight text-2xl sm:text-3xl font-black italic text-gray-950 dark:text-white pt-4 border-t border-gray-100 dark:border-gray-800">Travel smarter. Travel better. Travel with confidence.</motion.p>
+        <motion.h3 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }} className="text-xl sm:text-2xl font-bold text-indigo-600 dark:text-indigo-400 mt-12">TravelDeals Pro — Where Your Journey Begins.</motion.h3>
+      </div>
+    </div></section>
+  </motion.div>
+);
+
+const ContactPage = () => (
+  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-3xl mx-auto px-4 py-24 sm:py-32">
+    <div className="text-center">
+      <motion.h2 initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} className="text-4xl sm:text-7xl font-extrabold uppercase tracking-tighter mb-8 text-gray-950 dark:text-white font-display">Contact <span className="text-indigo-600 dark:text-indigo-400">Us</span></motion.h2>
+      <motion.p initial={{ opacity: 0, y: -20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-xl text-gray-500 dark:text-gray-400 mb-16 font-medium leading-relaxed max-w-2xl mx-auto font-sans">We’re here to help you plan your next unforgettable journey. Reach out to us anytime — our team is happy to assist you.</motion.p>
+      <div className="grid sm:grid-cols-3 gap-8 text-left">
+        {[{ icon: Mail, label: "Email", value: "support@traveldealspro.com" }, { icon: Phone, label: "Phone", value: "+1 (555) 123-4567" }, { icon: MapPin, label: "Address", value: "123 Travel Street, Adventure City, World" }].map((item, i) => (
+          <motion.div key={i} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + i * 0.1 }} className="flex flex-col gap-6 group p-8 rounded-[2rem] bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 shadow-xl shadow-gray-200/50 dark:shadow-none transition-all hover:scale-105">
+            <div className="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white transition-all duration-300"><item.icon className="w-6 h-6" /></div>
+            <div><div className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">{item.label}</div><div className="text-base font-bold text-gray-950 dark:text-white break-words">{item.value}</div></div>
+          </motion.div>
+        ))}
+      </div>
+    </div>
+  </motion.div>
+);
+
+const PrivacyPolicyPage = () => (
+  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-4xl mx-auto px-4 py-24 sm:py-32">
+    <section id="privacy-policy"><div className="container">
+      <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-4xl sm:text-6xl font-extrabold uppercase tracking-tighter mb-12 text-gray-950 dark:text-white font-display">Privacy Policy</motion.h1>
+      <div className="space-y-10 text-lg text-gray-600 dark:text-gray-300 leading-relaxed font-medium">
+        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>At <strong className="text-indigo-600 dark:text-indigo-400 font-black italic uppercase text-xl">TravelDeals Pro</strong>, your privacy is important to us. This Privacy Policy explains how we collect, use, and protect your personal information when you use our website and services.</motion.p>
+        {[{ title: "1. Information We Collect", content: "We may collect personal information such as your name, email address, phone number, and travel preferences when you interact with our website, fill out forms, or make inquiries." }, { title: "2. How We Use Your Information", content: "We use your information to:", list: ["Provide and improve our travel services", "Respond to your inquiries and requests", "Send updates, offers, and promotional content (if you opt in)", "Improve user experience on our website"] }, { title: "3. Data Protection", content: "We implement appropriate security measures to protect your personal data from unauthorized access, alteration, or disclosure." }, { title: "4. Cookies", content: "Our website may use cookies to enhance your browsing experience and analyze website traffic. You can choose to disable cookies through your browser settings." }, { title: "5. Third-Party Services", content: "We may work with trusted third-party partners for bookings, payments, and analytics. These partners are obligated to protect your data." }, { title: "6. Your Rights", content: "You may request access, correction, or deletion of your personal data by contacting us." }, { title: "7. Changes to This Policy", content: "We may update this Privacy Policy from time to time. Any changes will be posted on this page." }, { title: "8. Contact Us", content: "If you have any questions about this Privacy Policy, please contact us at:", email: "support@traveldealspro.com" }].map((section, idx) => (
+          <motion.div key={idx} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + idx * 0.05 }} className="space-y-4">
+            <h3 className="text-xl font-black uppercase italic tracking-tight text-gray-950 dark:text-white border-l-4 border-indigo-600 pl-4">{section.title}</h3><p>{section.content}</p>
+            {section.list && (<ul className="list-disc pl-8 space-y-2 text-gray-500 dark:text-gray-400">{section.list.map((item, i) => (<li key={i}>{item}</li>))}</ul>)}
+            {section.email && (<p className="mt-2"><strong className="text-indigo-600 dark:text-indigo-400 font-bold uppercase tracking-widest text-sm">Email:</strong> {section.email}</p>)}
+          </motion.div>
+        ))}
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} className="pt-10 border-t border-gray-100 dark:border-gray-800 text-sm font-black uppercase tracking-widest text-gray-400">Last updated: April 2026</motion.p>
+      </div>
+    </div></section>
+  </motion.div>
+);
+
+const TermsOfServicePage = () => (
+  <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="max-w-4xl mx-auto px-4 py-24 sm:py-32">
+    <section id="terms-of-service"><div className="container">
+      <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="text-4xl sm:text-6xl font-extrabold uppercase tracking-tighter mb-12 text-gray-950 dark:text-white font-display">Terms of Service</motion.h1>
+      <div className="space-y-10 text-lg text-gray-600 dark:text-gray-300 leading-relaxed font-medium">
+        <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>Welcome to <strong className="text-indigo-600 dark:text-indigo-400 font-black italic uppercase text-xl">TravelDeals Pro</strong>. By accessing or using our website and services, you agree to be bound by the following Terms of Service. Please read them carefully.</motion.p>
+        {[{ title: "1. Use of Our Services", content: "You agree to use TravelDeals Pro only for lawful purposes. You must not misuse our website or attempt to disrupt its functionality." }, { title: "2. Travel Information & Bookings", content: "We provide travel deals, packages, and booking services through trusted third-party partners. While we strive for accuracy, we do not guarantee the availability, pricing, or completeness of any travel offers." }, { title: "3. User Responsibilities", content: "You are responsible for providing accurate information when making inquiries or bookings. Any incorrect details may affect your travel arrangements." }, { title: "4. Payments", content: "All payments for bookings are processed securely through third-party payment providers. TravelDeals Pro is not responsible for payment processing errors or failures." }, { title: "5. Cancellations & Refunds", content: "Cancellation and refund policies vary depending on the travel provider. Please review the specific terms provided at the time of booking." }, { title: "6. Third-Party Services", content: "Our website may include links to third-party websites or services. We are not responsible for the content, policies, or practices of these external sites." }, { title: "7. Limitation of Liability", content: "TravelDeals Pro is not liable for any direct, indirect, or incidental damages resulting from the use of our services or reliance on travel information provided." }, { title: "8. Changes to Terms", content: "We may update these Terms of Service at any time. Continued use of our website means you accept any revised terms." }, { title: "9. Contact Us", content: "If you have any questions about these Terms, please contact us at:", email: "support@traveldealspro.com" }].map((section, idx) => (
+          <motion.div key={idx} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 + idx * 0.05 }} className="space-y-4">
+            <h3 className="text-xl font-black uppercase italic tracking-tight text-gray-950 dark:text-white border-l-4 border-indigo-600 pl-4">{section.title}</h3><p>{section.content}</p>
+            {section.email && (<p className="mt-2"><strong className="text-indigo-600 dark:text-indigo-400 font-bold uppercase tracking-widest text-sm">Email:</strong> {section.email}</p>)}
+          </motion.div>
+        ))}
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.8 }} className="pt-10 border-t border-gray-100 dark:border-gray-800 text-sm font-black uppercase tracking-widest text-gray-400">Last updated: April 2026</motion.p>
+      </div>
+    </div></section>
+  </motion.div>
+);
+
+const FAQSection = () => {
+  const faqs = [
+    { q: "How does the AI Planner work?", a: "Our AI analysis tool takes your preferences and dream destinations to create a custom itinerary. It cross-references current trends and the best-rated spots from our partner databases." },
+    { q: "Are the 'Exclusive Deals' really better?", a: "Yes! Through our partnership with Trip.com, we provide access to 'insider' rates and member-only discounts that aren't available on the general public site." },
+    { q: "Is concierge support available 24/7?", a: "Absolutely. TravelDeals Pro Edition users get priority access to our support network, ensuring your travels are stress-free at any time of day." },
+    { q: "Can I book flights and hotels together?", a: "Our platform seamlessly integrates with Trip.com's booking engine, allowing you to bundle your travel needs for even greater savings." }
+  ];
+  return (
+    <section className="py-24 max-w-4xl mx-auto px-4">
+      <div className="text-center mb-16"><h2 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-[0.3em] mb-4">Questions & Answers</h2><h3 className="text-4xl font-extrabold text-gray-900 dark:text-white uppercase tracking-tighter font-display">Frequently Asked</h3></div>
+      <div className="space-y-4">
+        {faqs.map((faq, i) => (
+          <motion.div key={i} initial={{ opacity: 0, y: 10 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }} viewport={{ once: true }} className="group bg-white dark:bg-gray-900 p-8 rounded-3xl border border-gray-100 dark:border-gray-800 shadow-sm hover:shadow-xl transition-all">
+            <h4 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4 flex items-center gap-3"><span className="w-8 h-8 rounded-full bg-indigo-50 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-300 text-xs font-black">Q</span>{faq.q}</h4>
+            <p className="text-gray-500 dark:text-gray-400 font-medium leading-relaxed ml-11">{faq.a}</p>
+          </motion.div>
+        ))}
+      </div>
+    </section>
+  );
+};
+
+export default function App() {
+  const [isDark, setIsDark] = useState(() => {
+    const saved = localStorage.getItem('traveldeals-theme');
+    return saved === 'dark' || (!saved && typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  });
+
+  useEffect(() => {
+    if (isDark) { document.documentElement.classList.add('dark'); localStorage.setItem('traveldeals-theme', 'dark'); } 
+    else { document.documentElement.classList.remove('dark'); localStorage.setItem('traveldeals-theme', 'light'); }
+  }, [isDark]);
+
+  return (
+    <HashRouter>
+      <ScrollToTop />
+      <div className={`min-h-screen transition-colors duration-500 ${isDark ? 'text-white' : 'text-gray-900'} font-sans selection:bg-indigo-100 dark:selection:bg-indigo-900 relative`}>
+        <div className="fixed inset-0 z-0 pointer-events-none">
+          <img src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?auto=format&fit=crop&q=80&w=2000" className={`w-full h-full object-cover transition-opacity duration-1000 ${isDark ? 'opacity-10 grayscale' : 'opacity-20'}`} alt="" referrerPolicy="no-referrer" />
+          <div className={`absolute inset-0 transition-colors duration-500 ${isDark ? 'bg-gray-950/80' : 'bg-white/90'}`} />
+        </div>
+        <div className="relative z-10">
+          <Navbar isDark={isDark} setIsDark={setIsDark} />
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/destination/:id" element={<DestinationDetails />} />
+            <Route path="/about" element={<AboutPage />} />
+            <Route path="/contact" element={<ContactPage />} />
+            <Route path="/privacy" element={<PrivacyPolicyPage />} />
+            <Route path="/terms" element={<TermsOfServicePage />} />
+          </Routes>
+          <FAQSection />
+          <footer className={`py-12 border-t transition-colors duration-500 ${isDark ? 'border-gray-800 bg-gray-950/50' : 'border-gray-200 bg-white/50'} backdrop-blur-sm`}>
+            <div className="max-w-7xl mx-auto px-4 flex flex-col items-center gap-8">
+              <div className="flex flex-col md:flex-row justify-between items-center w-full gap-8">
+                <div className="flex items-center group cursor-pointer"><Logo className="h-12 sm:h-14 w-auto" /></div>
+                <div className="flex items-center justify-center gap-5 sm:gap-10 text-[10px] sm:text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">
+                  <Link to="/about" className="hover:text-indigo-600 transition-colors whitespace-nowrap">About Us</Link>
+                  <Link to="/contact" className="hover:text-indigo-600 transition-colors whitespace-nowrap">Contact Us</Link>
+                  <Link to="/privacy" className="hover:text-indigo-600 transition-colors whitespace-nowrap">Privacy Policy</Link>
+                  <Link to="/terms" className="hover:text-indigo-600 transition-colors whitespace-nowrap">Terms of Service</Link>
+                </div>
+              </div>
+              <div className="flex flex-col items-center gap-4 w-full"><div className="w-full h-px bg-gray-100 dark:bg-gray-800" /><p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 text-center">© 2026 TravelDeals Pro. All Rights Reserved.</p></div>
+            </div>
+          </footer>
+        </div>
+      </div>
+    </HashRouter>
+  );
+}
